@@ -39,14 +39,14 @@
   const hosted = $derived(data.list?.hosted ?? null)
 
   const MAIL_STATE = {
-    unused: 'Not used yet',
-    verifying: 'Being verified (usually a few minutes)',
-    ready: 'Sending · Receiving',
+    unused: m.domains_free_mail_unused,
+    verifying: m.domains_free_mail_verifying,
+    ready: m.domains_free_mail_ready,
   } as const
   const SITE_STATE = {
-    live: 'Live: shows the company website',
-    waiting: 'Coming online',
-    own_domain: 'Your own domain shows the website',
+    live: m.domains_free_site_live,
+    waiting: m.domains_free_site_waiting,
+    own_domain: m.domains_free_site_own_domain,
   } as const
   const answer = $derived.by(() => {
     if (!form || typeof form !== 'object' || !('action' in form)) return null
@@ -112,28 +112,27 @@
   <section
     class="mt-8 rounded-lg border border-border px-4 py-3"
     data-testid="domains-free-address"
-    aria-label="Free address"
+    aria-label={m.domains_free_address()}
   >
-    <h3 class="text-sm font-semibold">Free address</h3>
+    <h3 class="text-sm font-semibold">{m.domains_free_address()}</h3>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      Hosted by eigenEnterprise, free until you bring your own domain. Flows (marketing mail) need
-      your own domain.
+      {m.domains_free_address_hint()}
     </p>
     <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      <dt class="text-muted-foreground">Email</dt>
+      <dt class="text-muted-foreground">{m.wish_area_email()}</dt>
       <dd data-testid="free-address-mail">
         <span class="font-medium">{hosted.mailDomain}</span>
-        <span class="text-muted-foreground"> · {MAIL_STATE[hosted.mail]}</span>
+        <span class="text-muted-foreground"> · {MAIL_STATE[hosted.mail]()}</span>
       </dd>
-      <dt class="text-muted-foreground">Website</dt>
+      <dt class="text-muted-foreground">{m.domains_free_address_website()}</dt>
       <dd data-testid="free-address-site">
         <span class="font-medium">{hosted.siteHost}</span>
-        <span class="text-muted-foreground"> · {SITE_STATE[hosted.site]}</span>
+        <span class="text-muted-foreground"> · {SITE_STATE[hosted.site]()}</span>
       </dd>
     </dl>
     {#if hosted.mail === 'unused'}
       <form class="mt-3" method="POST" action="?/useHosted" use:enhance>
-        <Button type="submit" size="sm">Use it for email</Button>
+        <Button type="submit" size="sm">{m.domains_use_for_email()}</Button>
       </form>
     {/if}
   </section>
