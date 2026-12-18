@@ -93,7 +93,7 @@
 
   /** The host's readiness as the one status pill (on = live). */
   function hostReadinessPill(h: HostView): { label: string; on: boolean } {
-    const r = hostReadiness(h)
+    const r = hostReadiness(h, uiLocale())
     return { label: r.label, on: r.tone === 'ok' }
   }
 
@@ -132,7 +132,7 @@
               ? m.domains_renews({ date: date(domain.bought.renewsAt) })
               : m.domains_runs_out({ date: date(domain.bought.renewsAt) })}
           {/if}
-          · <span data-testid="domain-state">{STATE_LABEL[domain.bought.state]}</span>
+          · <span data-testid="domain-state">{STATE_LABEL[uiLocale()][domain.bought.state]}</span>
         {:else if domain.source === 'hosted'}
           {m.domains_hosted_source()}
         {:else}
@@ -176,7 +176,7 @@
         </thead>
         <tbody class="divide-y divide-border align-top">
           {#each domain.hosts as h (h.host)}
-            {@const dns = dnsSummary(h.records)}
+            {@const dns = dnsSummary(h.records, uiLocale())}
             <tr id={h.host} data-testid="host-row" class="target:bg-muted/40">
               <td class="px-4 py-3">
                 <p class="min-w-36 font-medium break-words">{h.host}</p>
@@ -197,10 +197,10 @@
                     onchange={(e) => pick(h, e.currentTarget.value)}
                   >
                     {#each choices as c (encodeShows(c))}
-                      <option value={encodeShows(c)}>{showsLabel(c)}</option>
+                      <option value={encodeShows(c)}>{showsLabel(c, uiLocale())}</option>
                     {/each}
                     {#if h.shows.kind === 'app' && !apps.includes(h.shows.app)}
-                      <option value={encodeShows(h.shows)}>{showsLabel(h.shows)}</option>
+                      <option value={encodeShows(h.shows)}>{showsLabel(h.shows, uiLocale())}</option>
                     {/if}
                   </select>
                 {/if}
@@ -293,8 +293,8 @@
                     <p class="text-sm">
                       {m.domains_shows_confirm({
                         host: h.host,
-                        now: showsLabel(h.shows).toLowerCase(),
-                        to: showsLabel(to).toLowerCase(),
+                        now: showsLabel(h.shows, uiLocale()).toLowerCase(),
+                        to: showsLabel(to, uiLocale()).toLowerCase(),
                       })}
                     </p>
                     <Button type="submit" size="sm">{m.one_door_change()}</Button>
@@ -345,7 +345,7 @@
                     <p class="text-sm">
                       {m.domains_remove_confirm({
                         host: h.host,
-                        now: showsLabel(h.shows).toLowerCase(),
+                        now: showsLabel(h.shows, uiLocale()).toLowerCase(),
                       })}
                     </p>
                     <Button type="submit" size="sm" variant="destructive"
@@ -434,7 +434,7 @@
           aria-label={m.domains_new_hostname_shows({ domain: domain.name })}
         >
           {#each choices.filter((c) => c.kind !== 'nothing') as c (encodeShows(c))}
-            <option value={encodeShows(c)}>{showsLabel(c)}</option>
+            <option value={encodeShows(c)}>{showsLabel(c, uiLocale())}</option>
           {/each}
         </select>
       </label>

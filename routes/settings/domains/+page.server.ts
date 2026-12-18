@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit'
-import { pageActions, pageHost, toolErrorCode, type PageErrorReport } from 'eigen-sdk/official'
+import { pageActions, pageHost, readerLocale, toolErrorCode, type Locale, type PageErrorReport } from 'eigen-sdk/official'
 import type { Actions, ModuleRequestEvent, PageServerLoad } from 'eigen-sdk/official/ui/types'
 import { hosting, mailDomains, registrar } from '../../../live'
 import {
@@ -11,6 +11,7 @@ import {
   type TargetChange,
 } from '../../../published/domains'
 import { mailNote } from '../../../rows'
+import { serverMessages as sm } from '../../../server-messages'
 
 /**
  * Settings › Domains (plan/domains-one-claim.md, "Settings › Domains (the one
@@ -25,22 +26,19 @@ import { mailNote } from '../../../rows'
  * (contracts/sdk/official/pages.ts) and the module's context (live.ts).
  */
 
-const REASON = 'Only the owner or an admin manages the company’s domains.'
-
 /** code ↔ person: the tool's plain sentence; human-only refusals and bad input in plain words. */
-function plainDomainsMessage(err: unknown): string {
+function plainDomainsMessage(err: unknown, locale: Locale): string {
   const failure = hosting().failureOf(err)
   if (failure?.kind === 'target' || failure?.kind === 'server') return (err as Error).message
   const code = toolErrorCode(err)
   if (code !== null) {
     const message = (err as Error).message
-    if (code === 'permission_denied') return `Not done: ${message}.`
-    if (code === 'invalid_input')
-      return 'That is not a valid host name. Enter just the name, like www or shop (no https:// and no /).'
-    if (code === 'approval_required') return 'This is waiting for your approval in the chat.'
+    if (code === 'permission_denied') return sm.t('not_done', locale, { message })
+    if (code === 'invalid_input') return sm.t('invalid_host', locale)
+    if (code === 'approval_required') return sm.t('approval_waiting', locale)
     if (code === 'not_configured') return message
   }
-  return 'Something went wrong while changing the domains. Try again; if it keeps happening, copy the agent instructions and give them to your agent.'
+  return sm.t('something_wrong', locale)
 }
 
 function logFailure(tool: string, err: unknown): void {
@@ -54,12 +52,16 @@ function logFailure(tool: string, err: unknown): void {
  * Route guard (the core's requireCapability for `company.manage`): signed out → /login; not the
  * owner or an admin → 403 with the reason.
  */
-async function requireManager(locals: ModuleRequestEvent['locals']): Promise<{ user: NonNullable<ModuleRequestEvent['locals']['user']> }> {
-  const user = locals.user
+async function requireManager(event: {
+  request: Request
+  locals: ModuleRequestEvent['locals']
+}): Promise<{ user: NonNullable<ModuleRequestEvent['locals']['user']>; locale: Locale }> {
+  const user = event.locals.user
   if (!user) throw redirect(302, '/login')
+  const locale = await readerLocale(event)
   const member = await pageHost().member(user.id)
-  if (!member?.admin) error(403, REASON)
-  return { user }
+  if (!member?.admin) error(403, sm.t('forbidden', locale))
+  return { user, locale }
 }
 
 /** A domains tool as the signed-in owner's or admin's click (the core's ownerRun). */
@@ -67,8 +69,8 @@ async function ownerRun<T>(user: { id: string }, tool: string, input: Record<str
   return (await pageActions().runAsClick(user.id, tool, input)) as T
 }
 
-export const load = (async ({ locals }) => {
-  const { user } = await requireManager(locals)
+export const load = (async ({ locals, request }) => {
+  const { user, locale } = await requireManager({ locals, request })
   const canBuy = await registrar().configured()
   let list: DomainsList | null = null
   let listError: PageErrorReport | null = null
@@ -80,14 +82,14 @@ export const load = (async ({ locals }) => {
       attempted: "Listing the company's domains (Settings › Domains)",
       tool: 'domains.list',
       input: {},
-      plain: plainDomainsMessage,
+      plain: (e) => plainDomainsMessage(e, locale),
     })
   }
   const mode = await (await mailDomains()).mode()
   const mailNotes: Record<string, string> = {}
   for (const d of list?.domains ?? []) {
     if (!d.bought || d.hosts.some((h) => h.email !== null)) continue
-    const note = mailNote(d.bought.state, mode)
+    const note = mailNote(d.bought.state, mode, locale)
     if (note) mailNotes[d.name] = note
   }
   return {
@@ -106,7 +108,7 @@ const field = (f: FormData, name: string) =>
 
 /** Runs one domains tool for a form action: the tool's answer, or the one error shape. */
 async function run<T>(
-  user: { id: string },
+  { user, locale }: { user: { id: string }; locale: Locale },
   action: string,
   tool: string,
   input: Record<string, unknown>,
@@ -121,7 +123,7 @@ async function run<T>(
       failure: fail(400, {
         action,
         host: typeof input.host === 'string' ? input.host : null,
-        ...pageHost().errorReport(err, { attempted, tool, input, plain: plainDomainsMessage }),
+        ...pageHost().errorReport(err, { attempted, tool, input, plain: (e) => plainDomainsMessage(e, locale) }),
       }),
     }
   }
@@ -137,11 +139,11 @@ function changed(action: string, out: TargetChange | HttpsChange) {
   }
 }
 
-function badTarget(action: string, host: string, value: string) {
+function badTarget(action: string, host: string, value: string, locale: Locale) {
   return fail(400, {
     action,
     host,
-    ...pageActions().refusalReport('Choose what this address shows.', {
+    ...pageActions().refusalReport(sm.t('choose_target', locale), {
       attempted: `Changing what ${host} shows (Settings › Domains)`,
       input: { host, shows: value },
       nextSteps: [
@@ -154,14 +156,14 @@ function badTarget(action: string, host: string, value: string) {
 export const actions = {
   /** "Shows" picker, after the confirmation that names what the host shows now. */
   setTarget: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const f = await request.formData()
     const host = field(f, 'host')
     const value = String(f.get('shows') ?? '')
     const shows = decodeShows(value)
-    if (!shows) return badTarget('setTarget', host, value)
+    if (!shows) return badTarget('setTarget', host, value, who.locale)
     const r = await run<TargetChange>(
-      user,
+      who,
       'setTarget',
       'domains.set_target',
       { host, shows },
@@ -171,7 +173,7 @@ export const actions = {
   },
   /** "Encryption" picker, after its confirmation: HTTPS only, or HTTP as well. */
   setHttpsOnly: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const f = await request.formData()
     const host = field(f, 'host')
     const value = field(f, 'httpsOnly')
@@ -180,7 +182,7 @@ export const actions = {
       return fail(400, {
         action: 'setHttpsOnly',
         host,
-        ...pageActions().refusalReport('Choose HTTPS only or HTTP allowed.', {
+        ...pageActions().refusalReport(sm.t('choose_https', who.locale), {
           attempted,
           input: { host, httpsOnly: value },
           nextSteps: ['The form sent an "httpsOnly" value that is not true or false; fix the picker.'],
@@ -188,7 +190,7 @@ export const actions = {
       })
     }
     const r = await run<HttpsChange>(
-      user,
+      who,
       'setHttpsOnly',
       'domains.set_https_only',
       { host, httpsOnly: value === 'true' },
@@ -198,16 +200,16 @@ export const actions = {
   },
   /** "Add a hostname": a name under this domain (empty = the domain itself) and what it shows. */
   addHost: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const f = await request.formData()
     const domain = field(f, 'domain')
     const label = field(f, 'label').replace(/\.$/, '')
     const host = label ? `${label}.${domain}` : domain
     const value = String(f.get('shows') ?? '')
     const shows = decodeShows(value)
-    if (!shows) return badTarget('addHost', host, value)
+    if (!shows) return badTarget('addHost', host, value, who.locale)
     const r = await run<TargetChange>(
-      user,
+      who,
       'addHost',
       'domains.set_target',
       { host, shows },
@@ -216,10 +218,10 @@ export const actions = {
     return r.ok ? changed('addHost', r.out) : r.failure
   },
   remove: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const host = field(await request.formData(), 'host')
     const r = await run<TargetChange>(
-      user,
+      who,
       'remove',
       'domains.remove',
       { host },
@@ -229,14 +231,14 @@ export const actions = {
   },
   /** "Check now" for a domain: every hostname under it looked up again, past the cache. */
   recheck: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const f = await request.formData()
     const domain = field(f, 'domain')
     const hosts = [...new Set(f.getAll('host').map((h) => String(h).trim().toLowerCase()))]
     const checked: HostView[] = []
     for (const host of hosts) {
       const r = await run<{ host: HostView }>(
-        user,
+        who,
         'recheck',
         'domains.recheck',
         { host },
@@ -254,16 +256,18 @@ export const actions = {
       host: domain,
       message:
         toFix === 0
-          ? `Checked ${domain} again: every record is in place.`
-          : `Checked ${domain} again: ${toFix} ${toFix === 1 ? 'record' : 'records'} still to add or fix.`,
+          ? sm.t('recheck_all_ok', who.locale, { domain })
+          : toFix === 1
+            ? sm.t('recheck_one', who.locale, { domain })
+            : sm.t('recheck_many', who.locale, { domain, count: toFix }),
       reconcileError: null,
     }
   },
   /** The free address card's "Use it": domains.use_hosted_address (mail domain, then hello@ as the default sender). */
-  useHosted: async ({ locals }) => {
-    const { user } = await requireManager(locals)
+  useHosted: async ({ locals, request }) => {
+    const who = await requireManager({ locals, request })
     const r = await run<HostedAddressUse>(
-      user,
+      who,
       'useHosted',
       'domains.use_hosted_address',
       {},
@@ -279,10 +283,10 @@ export const actions = {
     }
   },
   retryCertificate: async ({ locals, request }) => {
-    const { user } = await requireManager(locals)
+    const who = await requireManager({ locals, request })
     const host = field(await request.formData(), 'host')
     const r = await run<{ host: string; reloaded: true }>(
-      user,
+      who,
       'retryCertificate',
       'domains.retry_certificate',
       { host },
@@ -293,7 +297,7 @@ export const actions = {
       action: 'retryCertificate',
       ok: true as const,
       host,
-      message: `Asked for a new certificate for ${host}. It usually takes under a minute; check again then.`,
+      message: sm.t('cert_asked', who.locale, { host }),
       reconcileError: null,
     }
   },

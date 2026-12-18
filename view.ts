@@ -1,5 +1,5 @@
 import { isIP } from 'node:net'
-import { toolError, type HostingStatus, type MailDomain, type ModuleHosting } from 'eigen-sdk/official'
+import { toolError, type HostingStatus, type Locale, type MailDomain, type ModuleHosting } from 'eigen-sdk/official'
 import { registrableDomainOf } from 'eigen-sdk/official/hostname'
 import type {
   BoughtDomain,
@@ -27,6 +27,7 @@ import {
 /** A mail domain as the email platform keeps it (port email.mail-domains; modules don't import each other). */
 export type { MailDomain } from 'eigen-sdk/official'
 
+import { serverMessages as sm } from './server-messages'
 // The view's shapes are this module's published wire format (published/domains.ts): domains.list answers them.
 export type { DomainsList, DomainsSourceError, DomainView, HostedAddressView, HostEmail, HostView } from './published/domains'
 
@@ -39,14 +40,11 @@ export type PlannedHost = Omit<HostView, 'records'> & { expected: ExpectedRecord
  * (`ee bootstrap --node-ip`, never guessed) — the address browsers reach this
  * server on, through a router too. Missing → loud: no record is invented.
  */
-export function boxAddress(status: HostingStatus): { ip: string; family: 4 | 6 } {
+export function boxAddress(status: HostingStatus, locale: Locale): { ip: string; family: 4 | 6 } {
   const raw: unknown = (status.settings as Record<string, unknown>).rtcNodeIp
   const family = typeof raw === 'string' ? isIP(raw) : 0
   if (typeof raw !== 'string' || family === 0) {
-    throw toolError(
-      'not_configured',
-      "This server has no public address on record (ee's settings.rtcNodeIp, set with `ee bootstrap --node-ip`), so the DNS records its web addresses need cannot be computed.",
-    )
+    throw toolError('not_configured', sm.t('no_box_address', locale))
   }
   return { ip: raw, family: family as 4 | 6 }
 }
@@ -68,6 +66,8 @@ export function planHosts(input: {
   mail: readonly MailDomain[]
   /** The host's rules for what ee serves on a host (ctx.hosting). */
   hosting: Pick<ModuleHosting, 'showsOf' | 'httpsOnlyOf'>
+  /** The caller's language, for the one refusal planning can raise (no public address). */
+  locale: Locale
 }): PlannedHost[] {
   const { status, hosting } = input
   const hosts = new Set<string>()
@@ -88,7 +88,7 @@ export function planHosts(input: {
   for (const name of mailByName.keys()) hosts.add(name)
 
   let box: { ip: string; family: 4 | 6 } | null = null
-  const address = (s: HostingStatus) => (box ??= boxAddress(s))
+  const address = (s: HostingStatus) => (box ??= boxAddress(s, input.locale))
 
   return [...hosts].sort().map((host): PlannedHost => {
     const shows: Shows = status ? hosting.showsOf(status, host) : { kind: 'nothing' }

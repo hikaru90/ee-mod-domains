@@ -2,7 +2,9 @@ import { z } from 'zod'
 import {
   pageHost,
   toolError,
+  toolLocale,
   type HostedMailUse,
+  type Locale,
   type HostingStatus,
   type ModuleHosting,
   type ToolDescriptor,
@@ -18,6 +20,7 @@ import type {
 export type { HostedAddressUse } from './published/domains'
 import { cachedResolver, nodeResolver, observe, type CachedResolver } from './dns'
 import { DOMAINS_MODULE_ID } from './manifest'
+import { serverMessages as sm } from './server-messages'
 import {
   groupDomains,
   hostedView,
@@ -56,9 +59,6 @@ export type DomainsToolDeps = {
 export type { HostedMailUse } from 'eigen-sdk/official'
 
 
-const NO_HOSTED_ADDRESS =
-  'This company has no free eigenenterprise.app address: only companies hosted by eigenEnterprise get one. Buy a domain or connect one you have in Settings › Domains.'
-
 /** One minute: "Check now" (domains.recheck) forgets a host's answers before that. */
 const DNS_TTL_MS = 60_000
 let sharedResolver: CachedResolver | null = null
@@ -82,25 +82,27 @@ const setHttpsOnlyInput = z.object({ host: hostnameSchema, httpsOnly: z.boolean(
 const hostInput = z.object({ host: hostnameSchema }).strict()
 
 /** The host's target failures and ee failures as the plain sentence the person reads. */
-async function plain<T>(hosting: ModuleHosting, what: string, call: () => Promise<T>): Promise<T> {
+async function plain<T>(
+  hosting: ModuleHosting,
+  locale: Locale,
+  what: string,
+  call: () => Promise<T>,
+): Promise<T> {
   try {
     return await call()
   } catch (err) {
     const failure = hosting.failureOf(err)
     if (failure?.kind === 'target') throw err
     if (failure?.kind === 'unavailable') {
-      throw hosting.targetError(
-        "This needs the server's deploy agent (ee). This copy of Eigen Enterprise isn't running on a server set up with ee.",
-        { cause: err },
-      )
+      throw hosting.targetError(sm.t('needs_ee', locale), { cause: err })
     }
     if (failure?.kind === 'server') {
       const message = (err as Error).message
       console.error(`[domains] ee could not ${what}: ${failure.status} ${message}`)
       throw hosting.targetError(
         failure.status < 500
-          ? `The server did not ${what}: ${message}.`
-          : `The server's deploy agent could not ${what}. Try again; if it keeps happening, ask in the chat.`,
+          ? sm.t('server_refused', locale, { what, message })
+          : sm.t('server_failed', locale, { what }),
         { cause: err },
       )
     }
@@ -113,22 +115,22 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
   const resolver = () => deps.resolver ?? liveResolver()
 
   /** ee's status, or the explicit "not under ee" state (only that becomes managed:false). */
-  async function eeStatus(): Promise<{ status: HostingStatus | null; reason: string | null }> {
+  async function eeStatus(locale: Locale): Promise<{ status: HostingStatus | null; reason: string | null }> {
     try {
       return { status: await hosting.status(), reason: null }
     } catch (err) {
       if (hosting.failureOf(err)?.kind === 'unavailable') return { status: null, reason: (err as Error).message }
-      return plain(hosting, 'read the server status', () => Promise.reject(err))
+      return plain(hosting, locale, sm.t('what_status', locale), () => Promise.reject(err))
     }
   }
 
-  async function planned(): Promise<{
+  async function planned(locale: Locale): Promise<{
     hosts: PlannedHost[]
     managed: boolean
     reason: string | null
   }> {
-    const [{ status, reason }, mail] = await Promise.all([eeStatus(), deps.mail()])
-    return { hosts: planHosts({ status, mail, hosting }), managed: status !== null, reason }
+    const [{ status, reason }, mail] = await Promise.all([eeStatus(locale), deps.mail()])
+    return { hosts: planHosts({ status, mail, hosting, locale }), managed: status !== null, reason }
   }
 
   /** A source that failed, as the one error shape: its plain sentence, and what an agent needs. */
@@ -155,7 +157,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
   }
 
   /** Each source on its own: a failed one becomes an entry in `errors`, the rest is still listed. */
-  async function listSources(): Promise<{
+  async function listSources(locale: Locale): Promise<{
     status: HostingStatus | null
     reason: string | null
     mail: MailDomain[]
@@ -164,7 +166,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
   }> {
     const errors: DomainsSourceError[] = []
     const [server, mail, bought] = await Promise.all([
-      eeStatus().catch((err: unknown) => {
+      eeStatus(locale).catch((err: unknown) => {
         errors.push(
           sourceError(
             'server',
@@ -172,7 +174,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             "Reading the server's hostnames and certificates (ee status)",
             hosting.failureOf(err)?.kind === 'target'
               ? (err as Error).message
-              : "The server's hostnames and certificates could not be read just now. Try again in a minute.",
+              : sm.t('source_server', locale),
             [
               "ee's GET /v1/status failed (src/lib/server/ee/client.ts). On the box: `systemctl status ee` and `journalctl -u ee` at the time above.",
             ],
@@ -186,7 +188,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             'mail',
             err,
             'Reading the mail domains (the email platform)',
-            'The mail domains could not be read just now, so their email records are not shown. Try again in a minute.',
+            sm.t('source_mail', locale),
             [
               'emailPlatform().listDomains() failed (src/lib/core-modules/email/platform/service.ts); check the database and the email platform logs.',
             ],
@@ -202,7 +204,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
             'Listing the domains bought through eigenEnterprise (the control plane)',
             hosting.failureOf(err)?.kind === 'registrar'
               ? (err as Error).message
-              : 'The domains bought through eigenEnterprise could not be listed just now. Try again in a minute.',
+              : sm.t('source_bought', locale),
             [
               'The list comes from the control plane (EE_DOMAINS_API_BASE); check its health and its logs for this box’s token at the time above.',
             ],
@@ -228,9 +230,10 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: { roles: ['admin', 'agent'] },
-      handler: async (): Promise<DomainsList> => {
-        const { status, reason, mail, bought, errors } = await listSources()
-        const views = await Promise.all(planHosts({ status, mail, hosting }).map(observed))
+      handler: async (ctx): Promise<DomainsList> => {
+        const locale = await toolLocale(ctx)
+        const { status, reason, mail, bought, errors } = await listSources(locale)
+        const views = await Promise.all(planHosts({ status, mail, hosting, locale }).map(observed))
         return {
           managed: status !== null,
           reason,
@@ -258,9 +261,10 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       inputSchema: z.object({}).strict(),
       permission: { roles: ['admin'] },
       handler: async (ctx): Promise<HostedAddressUse> => {
-        const { status } = await eeStatus()
+        const locale = await toolLocale(ctx)
+        const { status } = await eeStatus(locale)
         const hosted = status?.hostedAddress ?? null
-        if (!hosted) throw toolError('not_configured', NO_HOSTED_ADDRESS)
+        if (!hosted) throw toolError('not_configured', sm.t('no_hosted_address', locale))
         const used = await deps.hostedMail(hosted.mailDomain, ctx.principal.id)
         const hello = `hello@${hosted.mailDomain}`
         return {
@@ -270,9 +274,9 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
           sender: used.sender?.address ?? null,
           message: used.sender
             ? used.sender.isDefault
-              ? `Email now goes out from ${used.sender.address}, the default sender (sign-in codes too).`
-              : `${used.sender.address} is ready to send from.`
-            : `${hosted.mailDomain} is being set up for email. ${hello} becomes the default sender as soon as it is verified, usually within a few minutes.`,
+              ? sm.t('hosted_default', locale, { address: used.sender.address })
+              : sm.t('hosted_ready', locale, { address: used.sender.address })
+            : sm.t('hosted_setting_up', locale, { domain: hosted.mailDomain, hello }),
         }
       },
     },
@@ -330,10 +334,11 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       auditClass: 'read',
       inputSchema: hostInput,
       permission: { roles: ['admin', 'agent'] },
-      handler: async (_ctx, input): Promise<{ host: HostView }> => {
+      handler: async (ctx, input): Promise<{ host: HostView }> => {
         const { host } = hostInput.parse(input)
-        const found = (await planned()).hosts.find((h) => h.host === host)
-        if (!found) throw hosting.targetError(`${host} is not one of this company's hostnames.`)
+        const locale = await toolLocale(ctx)
+        const found = (await planned(locale)).hosts.find((h) => h.host === host)
+        if (!found) throw hosting.targetError(sm.t('not_a_hostname', locale, { host }))
         const r = resolver()
         for (const name of new Set([host, ...found.expected.map((e) => e.name)])) r.forget(name)
         return { host: await observed(found) }
@@ -352,7 +357,10 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       handler: async (ctx, input) => {
         const author = hosting.requireHuman(ctx, 'domains.retry_certificate', WHERE)
         const { host } = hostInput.parse(input)
-        return plain(hosting, `retry the certificate of ${host}`, () => hosting.retryCertificate(host, author))
+        const locale = await toolLocale(ctx)
+        return plain(hosting, locale, sm.t('what_retry', locale, { host }), () =>
+          hosting.retryCertificate(host, author),
+        )
       },
     },
   ]

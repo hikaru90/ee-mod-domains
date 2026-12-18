@@ -47,17 +47,17 @@ describe('host status (structure over domains.list)', () => {
   })
 
   it('DNS summary: all ok / N to fix / could not be checked', () => {
-    expect(dnsSummary([rec('ok')]).label).toBe('All ok')
-    expect(dnsSummary([rec('missing'), rec('wrong')]).label).toBe('2 to fix')
-    expect(dnsSummary([rec('lookup_failed')]).label).toBe('1 could not be checked')
+    expect(dnsSummary([rec('ok')], 'en').label).toBe('All ok')
+    expect(dnsSummary([rec('missing'), rec('wrong')], 'en').label).toBe('2 to fix')
+    expect(dnsSummary([rec('lookup_failed')], 'en').label).toBe('1 could not be checked')
   })
 
   it('readiness in the order it fails: DNS, then claim, then certificate', () => {
-    expect(hostReadiness(host())).toEqual({ tone: 'ok', label: 'Live' })
+    expect(hostReadiness(host(), 'en')).toEqual({ tone: 'ok', label: 'Live' })
     expect(
-      hostReadiness(host({ records: [rec('missing')], claim: { verified: false } })).label,
+      hostReadiness(host({ records: [rec('missing')], claim: { verified: false } }), 'en').label,
     ).toBe('DNS: 1 to fix')
-    expect(hostReadiness(host({ claim: { verified: false } })).label).toBe(
+    expect(hostReadiness(host({ claim: { verified: false } }), 'en').label).toBe(
       'Waiting for the TXT record',
     )
     const failing = host({
@@ -69,7 +69,9 @@ describe('host status (structure over domains.list)', () => {
         notAfter: null,
       },
     })
-    expect(hostReadiness(failing)).toEqual({ tone: 'failing', label: 'Certificate failing' })
+    expect(hostReadiness(failing, 'en')).toEqual({ tone: 'failing', label: 'Certificate failing' })
+    expect(hostReadiness(failing, 'de')).toEqual({ tone: 'failing', label: 'Zertifikat schlägt fehl' })
+    expect(dnsSummary([rec('missing')], 'de').label).toBe('1 zu beheben')
   })
 
   it('targets round-trip through one form value; anything else is refused', () => {
