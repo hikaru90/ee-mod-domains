@@ -132,7 +132,7 @@
     </dl>
     {#if hosted.mail === 'unused'}
       <form class="mt-3" method="POST" action="?/useHosted" use:enhance>
-        <Button type="submit" size="sm">{m.domains_use_for_email()}</Button>
+        <Button type="submit">{m.domains_use_for_email()}</Button>
       </form>
     {/if}
   </section>

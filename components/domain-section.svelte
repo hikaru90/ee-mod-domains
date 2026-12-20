@@ -152,7 +152,7 @@
       <form method="POST" action="?/recheck" use:enhance>
         <input type="hidden" name="domain" value={domain.name} />
         {#each domain.hosts as h (h.host)}<input type="hidden" name="host" value={h.host} />{/each}
-        <Button type="submit" size="sm" variant="outline">{m.domains_check_now()}</Button>
+        <Button type="submit" variant="outline">{m.domains_check_now()}</Button>
       </form>
     {/if}
   </header>
@@ -262,7 +262,7 @@
                   {#if certWaiting(h)}
                     <form method="POST" action="?/retryCertificate" use:enhance>
                       <input type="hidden" name="host" value={h.host} />
-                      <Button type="submit" size="sm" variant="outline"
+                      <Button type="submit" variant="outline"
                         >{m.domains_retry_certificate()}</Button
                       >
                     </form>
@@ -270,7 +270,6 @@
                   {#if removable(h)}
                     <Button
                       type="button"
-                      size="sm"
                       variant="ghost"
                       onclick={() => (removing = h.host)}>{m.coworkers_remove()}</Button
                     >
@@ -297,8 +296,8 @@
                         to: showsLabel(to, uiLocale()).toLowerCase(),
                       })}
                     </p>
-                    <Button type="submit" size="sm">{m.one_door_change()}</Button>
-                    <Button type="button" size="sm" variant="ghost" onclick={() => (pending = null)}
+                    <Button type="submit">{m.one_door_change()}</Button>
+                    <Button type="button" variant="ghost" onclick={() => (pending = null)}
                       >{m.graph_cancel()}</Button
                     >
                   </form>
@@ -321,10 +320,9 @@
                         ? m.domains_https_only_confirm({ host: h.host })
                         : m.domains_http_allowed_confirm({ host: h.host })}
                     </p>
-                    <Button type="submit" size="sm">{m.one_door_change()}</Button>
+                    <Button type="submit">{m.one_door_change()}</Button>
                     <Button
                       type="button"
-                      size="sm"
                       variant="ghost"
                       onclick={() => (encryption = null)}>{m.graph_cancel()}</Button
                     >
@@ -348,12 +346,11 @@
                         now: showsLabel(h.shows, uiLocale()).toLowerCase(),
                       })}
                     </p>
-                    <Button type="submit" size="sm" variant="destructive"
+                    <Button type="submit" variant="destructive"
                       >{m.coworkers_remove()}</Button
                     >
                     <Button
                       type="button"
-                      size="sm"
                       variant="ghost"
                       onclick={() => (removing = null)}>{m.domains_keep_it()}</Button
                     >
@@ -438,7 +435,7 @@
           {/each}
         </select>
       </label>
-      <Button type="submit" size="sm" variant="outline">{m.domains_add()}</Button>
+      <Button type="submit" variant="outline">{m.domains_add()}</Button>
     </form>
   {/if}
 </section>
