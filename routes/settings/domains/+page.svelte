@@ -14,6 +14,7 @@
     shownErrorOf,
     uiLocale,
     type PageProps,
+    Heading,
   } from 'eigen-sdk/official/ui'
   import DomainSection from '../../../components/domain-section.svelte'
   import { domainsMessages } from '../../../messages'
@@ -81,7 +82,7 @@
   <title>{docTitle(m.domains_title(), m.wish_area_settings())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">{m.domains_title()}</h2>
+<Heading level={2}>{m.domains_title()}</Heading>
 <p class="mt-1 text-sm text-foreground/60">
   {m.domains_intro()}
 </p>
@@ -114,7 +115,7 @@
     data-testid="domains-free-address"
     aria-label={m.domains_free_address()}
   >
-    <h3 class="text-sm font-semibold">{m.domains_free_address()}</h3>
+    <Heading level={3}>{m.domains_free_address()}</Heading>
     <p class="mt-0.5 text-xs text-muted-foreground">
       {m.domains_free_address_hint()}
     </p>

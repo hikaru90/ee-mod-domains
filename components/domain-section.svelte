@@ -1,6 +1,6 @@
 <script lang="ts">
   import { messageFns } from 'eigen-sdk/official'
-  import { Button, CopyButton, enhance, ErrorNotice, StatusPill, uiLocale } from 'eigen-sdk/official/ui'
+  import { Button, CopyButton, enhance, ErrorNotice, StatusPill, uiLocale, Heading } from 'eigen-sdk/official/ui'
   import { domainsMessages } from '../messages'
   import {
     dnsSummary,
@@ -123,7 +123,7 @@
 >
   <header class="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
     <div class="min-w-0">
-      <h3 class="truncate text-sm font-semibold">{domain.name}</h3>
+      <Heading level={3}><span class="truncate">{domain.name}</span></Heading>
       <p class="mt-0.5 text-xs text-muted-foreground" data-testid="domain-source">
         {#if domain.bought}
           {m.domains_bought_through()}
@@ -366,7 +366,7 @@
 
   {#if toAdd.length > 0}
     <div class="border-t border-border px-4 py-3" data-testid="records-to-add">
-      <h4 class="text-xs font-semibold">{m.domains_records_to_add()}</h4>
+      <Heading level={3} as="h4">{m.domains_records_to_add()}</Heading>
       <p class="mt-0.5 text-xs text-muted-foreground">
         {m.domains_records_to_add_hint({ domain: domain.name })}
       </p>
