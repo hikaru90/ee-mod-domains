@@ -1,6 +1,19 @@
 <script lang="ts">
   import { messageFns } from 'eigen-sdk/official'
-  import { Button, CopyButton, enhance, ErrorNotice, StatusPill, uiLocale, Heading } from 'eigen-sdk/official/ui'
+  import {
+    Button,
+    CopyButton,
+    enhance,
+    ErrorNotice,
+    Heading,
+    Input,
+    Label,
+    NativeSelect,
+    StatusPill,
+    Table,
+    Text,
+    uiLocale,
+  } from 'eigen-sdk/official/ui'
   import { domainsMessages } from '../messages'
   import {
     dnsSummary,
@@ -121,10 +134,10 @@
   data-testid="domain-section"
   aria-label={domain.name}
 >
-  <header class="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
     <div class="min-w-0">
       <Heading level={3}><span class="truncate">{domain.name}</span></Heading>
-      <p class="mt-0.5 text-xs text-muted-foreground" data-testid="domain-source">
+      <Text as="p" size="small" tone="muted" class="mt-0.5" data-testid="domain-source">
         {#if domain.bought}
           {m.domains_bought_through()}
           {#if domain.bought.renewsAt}
@@ -138,7 +151,7 @@
         {:else}
           {m.domains_own_dns()}
         {/if}
-      </p>
+      </Text>
       {#if domain.bought?.error}
         <ErrorNotice
           class="mt-1 text-xs"
@@ -146,7 +159,7 @@
           attempted={m.domains_attempted_register_failed({ name: domain.name })}
         />
       {/if}
-      {#if mailNote}<p class="mt-1 text-xs text-muted-foreground">{mailNote}</p>{/if}
+      {#if mailNote}<Text as="p" size="small" tone="muted" class="mt-1">{mailNote}</Text>{/if}
     </div>
     {#if domain.hosts.length > 0}
       <form method="POST" action="?/recheck" use:enhance>
@@ -158,242 +171,238 @@
   </header>
 
   {#if domain.hosts.length === 0}
-    <p class="px-4 py-4 text-sm text-muted-foreground">{m.domains_no_hostnames()}</p>
+    <Text as="p" tone="muted" class="p-4">{m.domains_no_hostnames()}</Text>
   {:else}
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-[56rem] text-left text-sm">
-        <thead class="border-b border-border text-xs text-muted-foreground">
-          <tr>
-            <th class="px-4 py-2.5 font-medium">{m.domains_col_address()}</th>
-            <th class="px-4 py-2.5 font-medium">{m.domains_col_shows()}</th>
-            <th class="px-4 py-2.5 font-medium">{m.wish_area_email()}</th>
-            <th class="px-4 py-2.5 font-medium">{m.domains_col_dns()}</th>
-            {#if anyClaim}<th class="px-4 py-2.5 font-medium">{m.domains_col_claim()}</th>{/if}
-            <th class="px-4 py-2.5 font-medium">{m.domains_col_certificate()}</th>
-            <th class="px-4 py-2.5 font-medium">{m.domains_col_encryption()}</th>
-            <th class="px-4 py-2.5"><span class="sr-only">{m.domains_col_actions()}</span></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border align-top">
-          {#each domain.hosts as h (h.host)}
-            {@const dns = dnsSummary(h.records, uiLocale())}
-            <tr id={h.host} data-testid="host-row" class="target:bg-muted/40">
-              <td class="px-4 py-3">
-                <p class="min-w-36 font-medium break-words">{h.host}</p>
-                <div class="mt-1"><StatusPill {...hostReadinessPill(h)} /></div>
-              </td>
-              <td class="px-4 py-3">
-                {#if h.shows.kind === 'calls'}
-                  <span data-testid="host-shows">{m.nav_calls()}</span>
-                {:else if !managed}
-                  <span class="text-muted-foreground" data-testid="host-shows">—</span>
-                {:else}
-                  <select
-                    class="h-9 border border-input bg-card px-2 text-xs"
-                    aria-label={m.domains_what_host_shows({ host: h.host })}
-                    value={pending?.host === h.host
-                      ? encodeShows(pending.to)
-                      : encodeShows(h.shows as ShowsTarget)}
-                    onchange={(e) => pick(h, e.currentTarget.value)}
-                  >
-                    {#each choices as c (encodeShows(c))}
-                      <option value={encodeShows(c)}>{showsLabel(c, uiLocale())}</option>
-                    {/each}
-                    {#if h.shows.kind === 'app' && !apps.includes(h.shows.app)}
-                      <option value={encodeShows(h.shows)}>{showsLabel(h.shows, uiLocale())}</option>
-                    {/if}
-                  </select>
-                {/if}
-              </td>
-              <td class="px-4 py-3 text-xs" data-testid="host-email">{email(h)}</td>
-              <td class="px-4 py-3" data-testid="host-dns">
-                <StatusPill label={dns.label} on={dns.tone === 'ok'} />
-              </td>
-              {#if anyClaim}
-                <td class="px-4 py-3 text-xs" data-testid="host-claim">
-                  {#if h.claim === null}—{:else if h.claim.verified}{m.domains_claim_verified()}{:else}{m.domains_claim_waiting()}{/if}
-                </td>
+    <Table.Root class="min-w-[56rem]">
+      <Table.Header>
+        <Table.Row>
+          <Table.Head class="px-4">{m.domains_col_address()}</Table.Head>
+          <Table.Head class="px-4">{m.domains_col_shows()}</Table.Head>
+          <Table.Head class="px-4">{m.wish_area_email()}</Table.Head>
+          <Table.Head class="px-4">{m.domains_col_dns()}</Table.Head>
+          {#if anyClaim}<Table.Head class="px-4">{m.domains_col_claim()}</Table.Head>{/if}
+          <Table.Head class="px-4">{m.domains_col_certificate()}</Table.Head>
+          <Table.Head class="px-4">{m.domains_col_encryption()}</Table.Head>
+          <Table.Head class="px-4"><span class="sr-only">{m.domains_col_actions()}</span></Table.Head>
+        </Table.Row>
+      </Table.Header>
+      <Table.Body>
+        {#each domain.hosts as h (h.host)}
+          {@const dns = dnsSummary(h.records, uiLocale())}
+          <Table.Row id={h.host} data-testid="host-row" class="target:bg-muted/40">
+            <Table.Cell class="px-4 py-3 whitespace-normal">
+              <Text as="p" class="min-w-36 font-medium break-words">{h.host}</Text>
+              <div class="mt-1 flex items-center"><StatusPill {...hostReadinessPill(h)} /></div>
+            </Table.Cell>
+            <Table.Cell class="px-4 py-3 whitespace-normal">
+              {#if h.shows.kind === 'calls'}
+                <Text size="small" data-testid="host-shows">{m.nav_calls()}</Text>
+              {:else if !managed}
+                <Text size="small" tone="muted" data-testid="host-shows">—</Text>
+              {:else}
+                <NativeSelect
+                  aria-label={m.domains_what_host_shows({ host: h.host })}
+                  value={pending?.host === h.host
+                    ? encodeShows(pending.to)
+                    : encodeShows(h.shows as ShowsTarget)}
+                  onchange={(e) => pick(h, e.currentTarget.value)}
+                >
+                  {#each choices as c (encodeShows(c))}
+                    <option value={encodeShows(c)}>{showsLabel(c, uiLocale())}</option>
+                  {/each}
+                  {#if h.shows.kind === 'app' && !apps.includes(h.shows.app)}
+                    <option value={encodeShows(h.shows)}>{showsLabel(h.shows, uiLocale())}</option>
+                  {/if}
+                </NativeSelect>
               {/if}
-              <td class="px-4 py-3 text-xs" data-testid="host-certificate">
-                {#if h.certificate === null}
-                  <span class="text-muted-foreground">—</span>
-                {:else if h.certificate.state === 'issued'}
-                  {h.certificate.notAfter
-                    ? m.domains_cert_issued_until({ date: date(h.certificate.notAfter) })
-                    : m.domains_cert_issued()}
-                {:else if h.certificate.state === 'pending'}
-                  {m.domains_cert_pending()}
-                {:else}
-                  <p class="text-destructive">{m.domains_cert_failing()}</p>
-                  {#if h.certificate.lastError}
-                    <p class="mt-1 break-all text-muted-foreground">{h.certificate.lastError}</p>
-                  {/if}
-                  {#if h.certificate.nextRetryAt}
-                    <p class="mt-1 text-muted-foreground">
-                      {m.domains_cert_next_try({
-                        when: new Date(h.certificate.nextRetryAt).toLocaleString(),
-                      })}
-                    </p>
-                  {/if}
+            </Table.Cell>
+            <Table.Cell class="px-4 py-3 whitespace-normal" data-testid="host-email">{email(h)}</Table.Cell>
+            <Table.Cell class="px-4 py-3 whitespace-normal" data-testid="host-dns">
+              <StatusPill label={dns.label} on={dns.tone === 'ok'} />
+            </Table.Cell>
+            {#if anyClaim}
+              <Table.Cell class="px-4 py-3 whitespace-normal" data-testid="host-claim">
+                {#if h.claim === null}—{:else if h.claim.verified}{m.domains_claim_verified()}{:else}{m.domains_claim_waiting()}{/if}
+              </Table.Cell>
+            {/if}
+            <Table.Cell class="px-4 py-3 whitespace-normal" data-testid="host-certificate">
+              {#if h.certificate === null}
+                <Text size="small" tone="muted">—</Text>
+              {:else if h.certificate.state === 'issued'}
+                {h.certificate.notAfter
+                  ? m.domains_cert_issued_until({ date: date(h.certificate.notAfter) })
+                  : m.domains_cert_issued()}
+              {:else if h.certificate.state === 'pending'}
+                {m.domains_cert_pending()}
+              {:else}
+                <Text as="p" size="small" tone="destructive">{m.domains_cert_failing()}</Text>
+                {#if h.certificate.lastError}
+                  <Text as="p" size="small" tone="muted" class="mt-1 break-all">{h.certificate.lastError}</Text>
                 {/if}
-              </td>
-              <td class="px-4 py-3 text-xs" data-testid="host-encryption">
-                {#if h.httpsOnly === null}
-                  <span class="text-muted-foreground">—</span>
-                {:else if httpChoice(h)}
-                  <select
-                    class="h-9 border border-input bg-card px-2 text-xs"
-                    aria-label={m.domains_encryption_of_host({ host: h.host })}
-                    value={String(encryption?.host === h.host ? encryption.httpsOnly : h.httpsOnly)}
-                    onchange={(e) => {
-                      const httpsOnly = e.currentTarget.value === 'true'
-                      encryption = httpsOnly === h.httpsOnly ? null : { host: h.host, httpsOnly }
-                    }}
-                  >
-                    <option value="true">{m.domains_https_only()}</option>
-                    <option value="false">{m.domains_http_allowed()}</option>
-                  </select>
-                {:else}
-                  {m.domains_https_only()}
+                {#if h.certificate.nextRetryAt}
+                  <Text as="p" size="small" tone="muted" class="mt-1">
+                    {m.domains_cert_next_try({
+                      when: new Date(h.certificate.nextRetryAt).toLocaleString(),
+                    })}
+                  </Text>
                 {/if}
-              </td>
-              <td class="px-4 py-3">
-                <div class="flex flex-wrap justify-end gap-2">
-                  {#if certWaiting(h)}
-                    <form method="POST" action="?/retryCertificate" use:enhance>
-                      <input type="hidden" name="host" value={h.host} />
-                      <Button type="submit" variant="outline"
-                        >{m.domains_retry_certificate()}</Button
-                      >
-                    </form>
-                  {/if}
-                  {#if removable(h)}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onclick={() => (removing = h.host)}>{m.coworkers_remove()}</Button
-                    >
-                  {/if}
-                </div>
-              </td>
-            </tr>
-            {#if pending?.host === h.host}
-              {@const to = pending.to}
-              <tr data-testid="shows-confirm">
-                <td colspan="8" class="bg-muted/30 px-4 py-3">
-                  <form
-                    method="POST"
-                    action="?/setTarget"
-                    use:enhance={closing}
-                    class="flex flex-wrap items-center gap-3"
-                  >
+              {/if}
+            </Table.Cell>
+            <Table.Cell class="px-4 py-3 whitespace-normal" data-testid="host-encryption">
+              {#if h.httpsOnly === null}
+                <Text size="small" tone="muted">—</Text>
+              {:else if httpChoice(h)}
+                <NativeSelect
+                  aria-label={m.domains_encryption_of_host({ host: h.host })}
+                  value={String(encryption?.host === h.host ? encryption.httpsOnly : h.httpsOnly)}
+                  onchange={(e) => {
+                    const httpsOnly = e.currentTarget.value === 'true'
+                    encryption = httpsOnly === h.httpsOnly ? null : { host: h.host, httpsOnly }
+                  }}
+                >
+                  <option value="true">{m.domains_https_only()}</option>
+                  <option value="false">{m.domains_http_allowed()}</option>
+                </NativeSelect>
+              {:else}
+                {m.domains_https_only()}
+              {/if}
+            </Table.Cell>
+            <Table.Cell class="px-4 py-3 whitespace-normal">
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                {#if certWaiting(h)}
+                  <form method="POST" action="?/retryCertificate" use:enhance>
                     <input type="hidden" name="host" value={h.host} />
-                    <input type="hidden" name="shows" value={encodeShows(to)} />
-                    <p class="text-sm">
-                      {m.domains_shows_confirm({
-                        host: h.host,
-                        now: showsLabel(h.shows, uiLocale()).toLowerCase(),
-                        to: showsLabel(to, uiLocale()).toLowerCase(),
-                      })}
-                    </p>
-                    <Button type="submit">{m.one_door_change()}</Button>
-                    <Button type="button" variant="ghost" onclick={() => (pending = null)}
-                      >{m.graph_cancel()}</Button
+                    <Button type="submit" variant="outline"
+                      >{m.domains_retry_certificate()}</Button
                     >
                   </form>
-                </td>
-              </tr>
-            {/if}
-            {#if encryption?.host === h.host}
-              <tr data-testid="encryption-confirm">
-                <td colspan="8" class="bg-muted/30 px-4 py-3">
-                  <form
-                    method="POST"
-                    action="?/setHttpsOnly"
-                    use:enhance={closing}
-                    class="flex flex-wrap items-center gap-3"
+                {/if}
+                {#if removable(h)}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onclick={() => (removing = h.host)}>{m.coworkers_remove()}</Button
                   >
-                    <input type="hidden" name="host" value={h.host} />
-                    <input type="hidden" name="httpsOnly" value={String(encryption.httpsOnly)} />
-                    <p class="text-sm">
-                      {encryption.httpsOnly
-                        ? m.domains_https_only_confirm({ host: h.host })
-                        : m.domains_http_allowed_confirm({ host: h.host })}
-                    </p>
-                    <Button type="submit">{m.one_door_change()}</Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onclick={() => (encryption = null)}>{m.graph_cancel()}</Button
-                    >
-                  </form>
-                </td>
-              </tr>
-            {/if}
-            {#if removing === h.host}
-              <tr data-testid="remove-confirm">
-                <td colspan="8" class="bg-muted/30 px-4 py-3">
-                  <form
-                    method="POST"
-                    action="?/remove"
-                    use:enhance={closing}
-                    class="flex flex-wrap items-center gap-3"
+                {/if}
+              </div>
+            </Table.Cell>
+          </Table.Row>
+          {#if pending?.host === h.host}
+            {@const to = pending.to}
+            <Table.Row data-testid="shows-confirm">
+              <Table.Cell colspan={8} class="bg-muted/30 px-4 py-3 whitespace-normal">
+                <form
+                  method="POST"
+                  action="?/setTarget"
+                  use:enhance={closing}
+                  class="flex flex-wrap items-center gap-3"
+                >
+                  <input type="hidden" name="host" value={h.host} />
+                  <input type="hidden" name="shows" value={encodeShows(to)} />
+                  <Text as="p">
+                    {m.domains_shows_confirm({
+                      host: h.host,
+                      now: showsLabel(h.shows, uiLocale()).toLowerCase(),
+                      to: showsLabel(to, uiLocale()).toLowerCase(),
+                    })}
+                  </Text>
+                  <Button type="submit">{m.one_door_change()}</Button>
+                  <Button type="button" variant="ghost" onclick={() => (pending = null)}
+                    >{m.graph_cancel()}</Button
                   >
-                    <input type="hidden" name="host" value={h.host} />
-                    <p class="text-sm">
-                      {m.domains_remove_confirm({
-                        host: h.host,
-                        now: showsLabel(h.shows, uiLocale()).toLowerCase(),
-                      })}
-                    </p>
-                    <Button type="submit" variant="destructive"
-                      >{m.coworkers_remove()}</Button
-                    >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onclick={() => (removing = null)}>{m.domains_keep_it()}</Button
-                    >
-                  </form>
-                </td>
-              </tr>
-            {/if}
-          {/each}
-        </tbody>
-      </table>
-    </div>
+                </form>
+              </Table.Cell>
+            </Table.Row>
+          {/if}
+          {#if encryption?.host === h.host}
+            <Table.Row data-testid="encryption-confirm">
+              <Table.Cell colspan={8} class="bg-muted/30 px-4 py-3 whitespace-normal">
+                <form
+                  method="POST"
+                  action="?/setHttpsOnly"
+                  use:enhance={closing}
+                  class="flex flex-wrap items-center gap-3"
+                >
+                  <input type="hidden" name="host" value={h.host} />
+                  <input type="hidden" name="httpsOnly" value={String(encryption.httpsOnly)} />
+                  <Text as="p">
+                    {encryption.httpsOnly
+                      ? m.domains_https_only_confirm({ host: h.host })
+                      : m.domains_http_allowed_confirm({ host: h.host })}
+                  </Text>
+                  <Button type="submit">{m.one_door_change()}</Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onclick={() => (encryption = null)}>{m.graph_cancel()}</Button
+                  >
+                </form>
+              </Table.Cell>
+            </Table.Row>
+          {/if}
+          {#if removing === h.host}
+            <Table.Row data-testid="remove-confirm">
+              <Table.Cell colspan={8} class="bg-muted/30 px-4 py-3 whitespace-normal">
+                <form
+                  method="POST"
+                  action="?/remove"
+                  use:enhance={closing}
+                  class="flex flex-wrap items-center gap-3"
+                >
+                  <input type="hidden" name="host" value={h.host} />
+                  <Text as="p">
+                    {m.domains_remove_confirm({
+                      host: h.host,
+                      now: showsLabel(h.shows, uiLocale()).toLowerCase(),
+                    })}
+                  </Text>
+                  <Button type="submit" variant="destructive"
+                    >{m.coworkers_remove()}</Button
+                  >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onclick={() => (removing = null)}>{m.domains_keep_it()}</Button
+                  >
+                </form>
+              </Table.Cell>
+            </Table.Row>
+          {/if}
+        {/each}
+      </Table.Body>
+    </Table.Root>
   {/if}
 
   {#if toAdd.length > 0}
     <div class="border-t border-border px-4 py-3" data-testid="records-to-add">
       <Heading level={3} as="h4">{m.domains_records_to_add()}</Heading>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <Text as="p" size="small" tone="muted" class="mt-0.5">
         {m.domains_records_to_add_hint({ domain: domain.name })}
-      </p>
+      </Text>
       <ul class="mt-3 space-y-3">
         {#each toAdd as r (`${r.type} ${r.name} ${r.value}`)}
-          <li class="text-xs" data-testid="record-to-add">
-            <div class="flex flex-wrap items-start gap-x-4 gap-y-1">
-              <span class="w-12 font-mono">{r.type}</span>
-              <span class="flex min-w-0 items-start gap-1">
-                <code class="font-mono break-all">{r.name}</code>
+          <li data-testid="record-to-add">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Text size="mono" class="w-12">{r.type}</Text>
+              <span class="flex min-w-0 items-center gap-1">
+                <Text size="mono" class="break-all">{r.name}</Text>
                 <CopyButton value={r.name} label={m.domains_copy_record_name({ type: r.type })} />
               </span>
-              <span class="flex min-w-0 items-start gap-1">
-                <code class="font-mono break-all" data-testid="record-value"
-                  >{r.priority !== undefined ? `${r.priority} ` : ''}{r.value}</code
+              <span class="flex min-w-0 items-center gap-1">
+                <Text size="mono" class="break-all" data-testid="record-value"
+                  >{r.priority !== undefined ? `${r.priority} ` : ''}{r.value}</Text
                 >
                 <CopyButton value={r.value} label={m.domains_copy_record_value({ type: r.type })} />
               </span>
             </div>
-            <p class="mt-1 text-muted-foreground">
+            <Text as="p" size="small" tone="muted" class="mt-1">
               {PURPOSE[r.purpose]?.() ?? r.purpose}
               {#if r.status === 'wrong'}
                 <span data-testid="record-observed"
                   >{m.domains_dns_shows_now({ observed: r.observed.join(', ') })}</span
                 >
               {/if}
-            </p>
+            </Text>
           </li>
         {/each}
       </ul>
@@ -405,36 +414,38 @@
       method="POST"
       action="?/addHost"
       use:enhance
-      class="flex flex-wrap items-end gap-2 border-t border-border px-4 py-3"
+      class="flex flex-wrap items-end gap-3 border-t border-border px-4 py-3"
       data-testid="add-host"
     >
       <input type="hidden" name="domain" value={domain.name} />
-      <label class="text-xs text-muted-foreground">
-        {m.domains_add_hostname()}
-        <span class="mt-1 flex items-center gap-1">
-          <input
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <Label for={`add-host-label-${domain.name}`}>{m.domains_add_hostname()}</Label>
+        <div class="flex min-w-0 items-center gap-1">
+          <Input
+            id={`add-host-label-${domain.name}`}
             name="label"
-            class="h-9 w-32 border border-input bg-card px-2 text-sm text-foreground"
+            class="w-32 shrink-0"
             placeholder="www"
             autocomplete="off"
             spellcheck="false"
+            dictation={false}
             aria-label={m.domains_new_hostname_label({ domain: domain.name })}
           />
-          <span class="text-sm text-foreground">.{domain.name}</span>
-        </span>
-      </label>
-      <label class="text-xs text-muted-foreground">
-        {m.domains_col_shows()}
-        <select
+          <Text class="break-all">.{domain.name}</Text>
+        </div>
+      </div>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <Label for={`add-host-shows-${domain.name}`}>{m.domains_col_shows()}</Label>
+        <NativeSelect
+          id={`add-host-shows-${domain.name}`}
           name="shows"
-          class="mt-1 block h-9 border border-input bg-card px-2 text-xs text-foreground"
           aria-label={m.domains_new_hostname_shows({ domain: domain.name })}
         >
           {#each choices.filter((c) => c.kind !== 'nothing') as c (encodeShows(c))}
             <option value={encodeShows(c)}>{showsLabel(c, uiLocale())}</option>
           {/each}
-        </select>
-      </label>
+        </NativeSelect>
+      </div>
       <Button type="submit" variant="outline">{m.domains_add()}</Button>
     </form>
   {/if}
